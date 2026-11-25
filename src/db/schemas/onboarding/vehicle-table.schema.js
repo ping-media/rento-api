@@ -128,7 +128,7 @@ const vehicleTableSchema = new Schema(
 );
 
 // Unique vehicle number
-vehiclePlanSchema.index({ vehicleNumber: 1 });
+// vehiclePlanSchema.index({ vehicleNumber: 1 });
 
 // Core relations
 vehicleTableSchema.index({ vehicleMasterId: 1 });

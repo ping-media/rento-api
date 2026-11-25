@@ -1,6 +1,6 @@
 {
   "name": "Rento API",
-  "version": "1.0.0",
+  "version": "1.5.0",
   "description": "",
   "main": "app.js",
   "engines": {
@@ -17,6 +17,7 @@
   "dependencies": {
     "@aws-sdk/client-s3": "^3.699.0",
     "@aws-sdk/lib-storage": "^3.699.0",
+    "@aws-sdk/s3-request-presigner": "^3.1169.0",
     "@getbrevo/brevo": "^3.0.1",
     "aws-sdk": "^2.1301.0",
     "axios": "^1.3.1",

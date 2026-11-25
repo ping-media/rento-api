@@ -132,6 +132,22 @@ const {
 const OptionalAuthentication = require("../../../middlewares/OptionalAuthentication");
 const { adminOnly } = require("../../../middlewares/AdminCheck");
 const MaintenanceRequest = require("../../../db/schemas/onboarding/maintenanceRequest.schema");
+const {
+  uploadVehicleDocument,
+} = require("../../../middlewares/vehicleDocumentUpload");
+const {
+  uploadDocument,
+  listDocuments,
+  getDocumentLink,
+  updateDocument,
+  deleteDocument,
+  getSettings,
+  updateSettings,
+  getMyBookingDocuments,
+  getMyBookingDocumentLink,
+  streamDocument,
+  streamMyBookingDocument,
+} = require("../models/vehicleDocument.model");
 
 function formatDate(isoString) {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -244,6 +260,71 @@ router.post(
   async (req, res) => {
     vehiclesService.updateStationWeeklyOff(req, res);
   },
+);
+
+router.post(
+  "/vehicle-documents/:vehicleTableId",
+  Authentication,
+  uploadVehicleDocument,
+  uploadDocument,
+);
+
+router.get(
+  "/vehicle-documents/vehicle/:vehicleTableId",
+  Authentication,
+  listDocuments,
+);
+
+router.get(
+  "/vehicle-documents/:documentId/link",
+  Authentication,
+  getDocumentLink,
+);
+
+router.patch(
+  "/vehicle-documents/:documentId",
+  Authentication,
+  adminOnly,
+  updateDocument,
+);
+
+router.delete(
+  "/vehicle-documents/:documentId",
+  Authentication,
+  adminOnly,
+  deleteDocument,
+);
+
+router.get(
+  "/vehicle-document-settings",
+  Authentication,
+  adminOnly,
+  getSettings,
+);
+
+router.patch(
+  "/vehicle-document-settings",
+  Authentication,
+  adminOnly,
+  updateSettings,
+);
+
+router.get(
+  "/vehicle-documents/:documentId/file",
+  Authentication,
+  streamDocument,
+);
+
+router.get(
+  "/bookings/:bookingId/vehicle-documents/:documentId/file",
+  streamMyBookingDocument,
+);
+
+router.get("/bookings/:bookingId/vehicle-documents", getMyBookingDocuments);
+
+router.get(
+  "/bookings/:bookingId/vehicle-documents/:documentId/link",
+  getMyBookingDocumentLink,
 );
 
 router.post("/create-station-addon", Authentication, async (req, res) => {
