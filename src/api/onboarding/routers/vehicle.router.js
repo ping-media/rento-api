@@ -1291,7 +1291,7 @@ router.get("/get-kyc-data", Authentication, async (req, res) => {
   getKycData(req, res);
 });
 
-router.post("/forgetPassword", async (req, res) => {
+router.post("/forgetPassword", OptionalAuthentication, async (req, res) => {
   forgetPasswordFunction(req, res);
 });
 

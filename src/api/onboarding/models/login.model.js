@@ -307,9 +307,13 @@ async function changePassword({ _id, currentPassword, newPassword }) {
     return obj;
   }
 
-  if (newPassword.length < 8) {
+  const passwordRegex =
+    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,20}$/;
+
+  if (!passwordRegex.test(newPassword)) {
     obj.status = 400;
-    obj.message = "New password must be at least 8 characters.";
+    obj.message =
+      "Password must be 8-20 characters and contain at least one uppercase letter, one lowercase letter, one number, and one special character (@$!%*?&).";
     return obj;
   }
 
