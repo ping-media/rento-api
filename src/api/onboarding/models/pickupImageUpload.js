@@ -17,6 +17,9 @@ const {
   toWhatsappUrl,
   buildConfirmationMessage,
 } = require("../../../utils/whatsappTemplates");
+const {
+  getMaintenanceCheckWindow,
+} = require("../../../utils/vehicleAvailabilityWindow.util");
 
 function formatDate(isoString) {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -607,6 +610,10 @@ const savePickupImageLinks = async (req, res) => {
           BookingStartDateAndTime: booking.BookingStartDateAndTime,
           BookingEndDateAndTime: booking.BookingEndDateAndTime,
           excludeBookingId: _id,
+          maintenanceWindow: getMaintenanceCheckWindow({
+            bookingStart: booking.BookingStartDateAndTime,
+            bookingEnd: booking.BookingEndDateAndTime,
+          }),
         });
 
         if (!availabilityCheck.available) {

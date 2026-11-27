@@ -8,7 +8,13 @@ const checkVehicleAvailability = async ({
   BookingStartDateAndTime,
   BookingEndDateAndTime,
   excludeBookingId,
+  maintenanceWindow,
 }) => {
+  // maintenance checks use their own window, booking conflict check keeps the original dates
+  const maintenanceStart =
+    maintenanceWindow?.startDate ?? BookingStartDateAndTime;
+  const maintenanceEnd = maintenanceWindow?.endDate ?? BookingEndDateAndTime;
+
   // 1. Get vehicle + check active
   const vehicle = await vehicleTable
     .findById(vehicleTableId)
@@ -30,24 +36,39 @@ const checkVehicleAvailability = async ({
     vehicleTableId: vehicleTableId,
     status: "active",
     $or: [
+      { startDate: { $gte: maintenanceStart, $lt: maintenanceEnd } },
+      { endDate: { $gt: maintenanceStart, $lte: maintenanceEnd } },
       {
-        startDate: {
-          $gte: BookingStartDateAndTime,
-          $lt: BookingEndDateAndTime,
-        },
-      },
-      {
-        endDate: { $gt: BookingStartDateAndTime, $lte: BookingEndDateAndTime },
-      },
-      {
-        startDate: { $lte: BookingStartDateAndTime },
-        endDate: { $gte: BookingEndDateAndTime },
+        startDate: { $lte: maintenanceStart },
+        endDate: { $gte: maintenanceEnd },
       },
     ],
   });
 
   if (maintenanceConflict)
-    return { available: false, reason: "Vehicle is under maintenance" };
+    return { available: false, reason: "Vehicle is under block" };
+  // const maintenanceConflict = await MaintenanceVehicle.findOne({
+  //   vehicleTableId: vehicleTableId,
+  //   status: "active",
+  //   $or: [
+  //     {
+  //       startDate: {
+  //         $gte: BookingStartDateAndTime,
+  //         $lt: BookingEndDateAndTime,
+  //       },
+  //     },
+  //     {
+  //       endDate: { $gt: BookingStartDateAndTime, $lte: BookingEndDateAndTime },
+  //     },
+  //     {
+  //       startDate: { $lte: BookingStartDateAndTime },
+  //       endDate: { $gte: BookingEndDateAndTime },
+  //     },
+  //   ],
+  // });
+
+  // if (maintenanceConflict)
+  //   return { available: false, reason: "Vehicle is under maintenance" };
 
   // 4. Get all active vehicle IDs in this model+station group
   const activeVehiclesInGroup = await vehicleTable
@@ -67,23 +88,31 @@ const checkVehicleAvailability = async ({
       vehicleTableId: { $in: activeVehicleIds },
       status: "active",
       $or: [
+        { startDate: { $gte: maintenanceStart, $lt: maintenanceEnd } },
+        { endDate: { $gt: maintenanceStart, $lte: maintenanceEnd } },
         {
-          startDate: {
-            $gte: BookingStartDateAndTime,
-            $lt: BookingEndDateAndTime,
-          },
-        },
-        {
-          endDate: {
-            $gt: BookingStartDateAndTime,
-            $lte: BookingEndDateAndTime,
-          },
-        },
-        {
-          startDate: { $lte: BookingStartDateAndTime },
-          endDate: { $gte: BookingEndDateAndTime },
+          startDate: { $lte: maintenanceStart },
+          endDate: { $gte: maintenanceEnd },
         },
       ],
+      // $or: [
+      //   {
+      //     startDate: {
+      //       $gte: BookingStartDateAndTime,
+      //       $lt: BookingEndDateAndTime,
+      //     },
+      //   },
+      //   {
+      //     endDate: {
+      //       $gt: BookingStartDateAndTime,
+      //       $lte: BookingEndDateAndTime,
+      //     },
+      //   },
+      //   {
+      //     startDate: { $lte: BookingStartDateAndTime },
+      //     endDate: { $gte: BookingEndDateAndTime },
+      //   },
+      // ],
     },
   );
 
