@@ -25,6 +25,7 @@ const {
   updateUserByAdmin,
   changeUserToManager,
   getUserExport,
+  getManagersWithAssignment,
 } = require("../models/account.model");
 
 exports.updateUser = async (req, res) => {
@@ -110,6 +111,15 @@ exports.getAllUsersAdmin = async (req, res) => {
       stack: err.stack,
       status: 400,
     });
+  }
+};
+
+exports.getManagersWithAssignment = async (req, res) => {
+  try {
+    const result = await getManagersWithAssignment(req.query);
+    return res.status(result.status || 200).json(result);
+  } catch (err) {
+    return res.status(400).json({ message: err.message, status: 400 });
   }
 };
 

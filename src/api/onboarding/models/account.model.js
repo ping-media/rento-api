@@ -19,6 +19,7 @@ const {
   normalizeIndianPhone,
   escapeRegex,
 } = require("../../../utils/normalizeIndianPhone");
+const { buildAssignmentMap } = require("../../../utils/stationAssignment.util");
 
 const PASSWORD_REGEX =
   /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]{8,20}$/;
@@ -285,7 +286,7 @@ const getAllUsers = async (query) => {
   return obj;
 };
 
-const getAllUsersAdmin = async (query) => {
+const getAllUsersAdmin = async (query, extraFilter = {}) => {
   const obj = {
     status: 200,
     message: "Data fetched successfully",
@@ -364,6 +365,11 @@ const getAllUsersAdmin = async (query) => {
       ];
     }
 
+    // Optional caller-supplied filter (kept in $and so it never overwrites _id/$or)
+    if (Object.keys(extraFilter).length) {
+      filter.$and = [...(filter.$and || []), extraFilter];
+    }
+
     // Build sort object
     const sortFields = ["createdAt", "firstName", "lastName", "email"];
     const sort = {};
@@ -437,6 +443,27 @@ const getAllUsersAdmin = async (query) => {
   }
 
   return obj;
+};
+
+const getManagersWithAssignment = async (query) => {
+  const { assigned, ...rest } = query;
+  const assignmentMap = await buildAssignmentMap();
+
+  // ?assigned=false -> exclude managers already on a station
+  const extraFilter =
+    assigned === "false" ? { _id: { $nin: [...assignmentMap.keys()] } } : {};
+
+  const result = await getAllUsersAdmin(rest, extraFilter);
+
+  if (Array.isArray(result.data)) {
+    result.data = result.data.map((user) => {
+      const plain = user.toObject ? user.toObject() : user;
+      const assignment = assignmentMap.get(String(plain._id)) || null;
+      return { ...plain, isAssigned: Boolean(assignment), assignment };
+    });
+  }
+
+  return result;
 };
 
 const updateStationInfo = async (query) => {
@@ -1773,6 +1800,7 @@ async function searchUser(data) {
 
 module.exports = {
   getAllDataCount,
+  getManagersWithAssignment,
   getTransactionReport,
   getAllUsers,
   getCustomerKycStatus,

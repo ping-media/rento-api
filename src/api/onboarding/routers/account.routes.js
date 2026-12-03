@@ -34,6 +34,12 @@ router.get("/admin/getAllUsers", Authentication, async (req, res) => {
   accountService.getAllUsersAdmin(req, res);
 });
 
+router.get(
+  "/admin/getManagersWithAssignment",
+  Authentication,
+  accountService.getManagersWithAssignment,
+);
+
 router.post("/manager-station", Authentication, async (req, res) => {
   accountService.updateStationInfo(req, res);
 });
