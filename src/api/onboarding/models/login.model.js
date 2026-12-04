@@ -17,6 +17,7 @@ const num = parseInt(OTP_EXPIRY_TIME);
 const errorMessages = require("../errors/errors");
 const { sendMessage } = require("../../../utils/Phone");
 const User = require("../../../db/schemas/onboarding/user.schema");
+const { generateAuthToken } = require("../../../utils/token.util");
 
 async function loginUser({ contact, countryCode, email }) {
   // check user is exit or not in database
@@ -142,17 +143,18 @@ async function adminLogin({ email, password }) {
       return obj;
     }
 
-    const token = JWT.sign(
-      {
-        id: result._id,
-        userType: result.userType,
-        firstName: result.firstName,
-      },
-      BCRYPT_TOKEN,
-      {
-        expiresIn: "43200m",
-      },
-    );
+    // const token = JWT.sign(
+    //   {
+    //     id: result._id,
+    //     userType: result.userType,
+    //     firstName: result.firstName,
+    //   },
+    //   BCRYPT_TOKEN,
+    //   {
+    //     expiresIn: "43200m",
+    //   },
+    // );
+    const token = generateAuthToken(result);
 
     const { password: dbPassword, ...rest } = result.toObject();
     obj.data = rest;

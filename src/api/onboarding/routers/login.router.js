@@ -2,6 +2,7 @@ const router = require("express").Router();
 const loginService = require("../services/login.service");
 const auth = require("../../../middlewares/auth/index");
 const Authentication = require("../../../middlewares/Authentication");
+const { clearAuthCookie } = require("../../../utils/authCookie.util");
 
 // guest login
 router.post("/guest", async (req, res) => {
@@ -15,6 +16,11 @@ router.post("/login", async (req, res) => {
 
 router.post("/adminLogin", async (req, res) => {
   loginService.adminLogin(req, res);
+});
+
+router.post("/admin/logout", (req, res) => {
+  clearAuthCookie(res);
+  return res.status(200).json({ status: 200, message: "Logged out" });
 });
 
 router.post("/logout", async (req, res) => {

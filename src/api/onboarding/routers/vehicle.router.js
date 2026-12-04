@@ -148,6 +148,7 @@ const {
   streamDocument,
   streamMyBookingDocument,
 } = require("../models/vehicleDocument.model");
+const { TOKEN_COOKIE_NAME } = require("../../../utils/authCookie.util");
 
 function formatDate(isoString) {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -1004,21 +1005,43 @@ router.get("/getAllInvoice", Authentication, async (req, res) => {
 });
 
 router.post("/validedToken", async (req, res) => {
-  const { token, _id, dataFlag } = req.body;
+  // const { token, _id, dataFlag } = req.body;
+  // const flag = dataFlag !== undefined ? dataFlag : true;
+  // try {
+  //   let userId = _id;
+
+  //   if (!userId) {
+  //     if (!token) {
+  //       return res
+  //         .status(401)
+  //         .json({ message: "Authentication token is required" });
+  //     }
+
+  //     const decoded = jwt.verify(token, process.env.BCRYPT_TOKEN);
+  //     req.user = decoded;
+  //     userId = req.user.id;
+  //   }
+  const { _id, dataFlag } = req.body;
   const flag = dataFlag !== undefined ? dataFlag : true;
+  const token =
+    req.cookies?.[TOKEN_COOKIE_NAME] || req.headers.token || req.body.token;
   try {
-    let userId = _id;
+    let userId;
 
-    if (!userId) {
-      if (!token) {
-        return res
-          .status(401)
-          .json({ message: "Authentication token is required" });
-      }
-
+    if (token) {
       const decoded = jwt.verify(token, process.env.BCRYPT_TOKEN);
       req.user = decoded;
-      userId = req.user.id;
+      // with a token, only an admin may validate/fetch another user by _id
+      userId = _id && decoded.userType === "admin" ? _id : decoded.id;
+    } else if (_id) {
+      // TEMPORARY legacy path: the customer website/app still call this
+      // with only an _id. Remove once they send the token.
+      console.warn("[validedToken] legacy _id-only call");
+      userId = _id;
+    } else {
+      return res
+        .status(401)
+        .json({ message: "Authentication token is required" });
     }
 
     const user = await User.findOne({ _id: userId });
@@ -1063,7 +1086,9 @@ router.post("/validedToken", async (req, res) => {
         }
       }
 
-      const newData = { ...user?._doc, profileImage };
+      // const newData = { ...user?._doc, profileImage };
+      const { password, otp, ...safeUser } = user.toObject();
+      const newData = { ...safeUser, profileImage };
       return res.json({ data: newData, isUserValid: true });
     } else if (user.status === "active" && flag === false) {
       return res.json({ isUserValid: true });

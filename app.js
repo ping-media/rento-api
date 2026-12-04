@@ -6,6 +6,7 @@ const morgan = require("morgan");
 const cors = require("cors");
 const mongoose = require("mongoose");
 const zlib = require("zlib");
+const cookieParser = require("cookie-parser");
 require("dotenv").config();
 
 // adding routers
@@ -27,14 +28,36 @@ const startServer = async () => {
     }),
   );
 
-  app.use(
-    cors({
-      origin: "*",
-      methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
-      allowedHeaders: ["Content-Type", "Authorization", "token"],
-    }),
-  );
-  app.options("*", cors());
+  app.use(cookieParser());
+
+  const allowedOrigins = (process.env.ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((o) => o.trim())
+    .filter(Boolean);
+
+  const corsOptions = {
+    origin: (origin, callback) => {
+      // React Native / server-to-server calls send no Origin header
+      if (!origin || allowedOrigins.includes(origin)) {
+        return callback(null, true);
+      }
+      return callback(null, false); // no CORS headers, so the browser blocks it
+    },
+    credentials: true,
+    methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+    allowedHeaders: ["Content-Type", "Authorization", "token"],
+  };
+
+  app.use(cors(corsOptions));
+  app.options("*", cors(corsOptions));
+  // app.use(
+  //   cors({
+  //     origin: "*",
+  //     methods: ["GET", "POST", "PUT", "DELETE", "PATCH"],
+  //     allowedHeaders: ["Content-Type", "Authorization", "token"],
+  //   }),
+  // );
+  // app.options("*", cors());
 
   app.use("/assets", express.static(path.join(__dirname, "assets")));
 
