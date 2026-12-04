@@ -117,7 +117,7 @@ exports.getAllUsersAdmin = async (req, res) => {
 exports.getManagersWithAssignment = async (req, res) => {
   try {
     const result = await getManagersWithAssignment(req.query);
-    return res.status(result.status || 200).json(result);
+    return res.status(200).json(result);
   } catch (err) {
     return res.status(400).json({ message: err.message, status: 400 });
   }
