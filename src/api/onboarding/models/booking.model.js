@@ -31,6 +31,9 @@ const {
   escapeRegex,
 } = require("../../../utils/normalizeIndianPhone.js");
 const { checkStationWeeklyOff } = require("../../../utils/stationWeeklyOff.js");
+const {
+  validateBookingDates,
+} = require("../../../utils/bookingDateValidation.js");
 require("dotenv").config();
 
 const razorpay = new Razorpay({
@@ -1045,6 +1048,17 @@ const initiateBooking = async (req, res) => {
       await session.abortTransaction();
       session.endSession();
       return res.json({ message: "Required fields missing", status: 400 });
+    }
+
+    const dateCheck = validateBookingDates(
+      bookingData?.BookingStartDateAndTime,
+      bookingData?.BookingEndDateAndTime,
+    );
+
+    if (!dateCheck.valid) {
+      await session.abortTransaction();
+      session.endSession();
+      return res.json({ status: 400, message: dateCheck.message });
     }
 
     // if (isAdminBooking && bookingData.vehicleTableId) {
