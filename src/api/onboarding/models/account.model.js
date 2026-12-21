@@ -1217,7 +1217,8 @@ async function saveUser(userData, authenticatedUser = null) {
             "Alternate contact should not be the same as primary contact.",
         };
       }
-      if (!_id) {
+      // managers may share an alternate number
+      if (!_id && userType !== "manager") {
         const existingAltUser = await User.findOne({ contact: altContact });
         if (existingAltUser) {
           return {
@@ -1561,13 +1562,27 @@ async function updateUserByAdmin(userData) {
             "Alternate contact should not be the same as primary contact.",
         };
       }
-      const altExists = await User.findOne({
-        contact: userObj.altContact,
-        _id: { $ne: _id },
-      });
-      if (altExists) {
-        return { status: 409, message: "This contact number already exists" };
+      // managers may share an alternate number
+      const finalUserType = userObj.userType || existingUser.userType;
+      if (finalUserType !== "manager") {
+        const altExists = await User.findOne({
+          contact: userObj.altContact,
+          _id: { $ne: _id },
+        });
+        if (altExists) {
+          return {
+            status: 409,
+            message: "This contact number already exists",
+          };
+        }
       }
+      // const altExists = await User.findOne({
+      //   contact: userObj.altContact,
+      //   _id: { $ne: _id },
+      // });
+      // if (altExists) {
+      //   return { status: 409, message: "This contact number already exists" };
+      // }
     }
 
     if (userObj.dateofbirth !== undefined && userObj.dateofbirth !== "Na") {

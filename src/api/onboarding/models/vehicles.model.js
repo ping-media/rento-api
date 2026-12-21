@@ -28,6 +28,10 @@ const {
 const General = require("../../../db/schemas/onboarding/general.schema");
 const { getDurationInDays, calculateTax } = require("../../../utils");
 const { generateBookingId } = require("../../../utils/generateBookingId");
+const {
+  createInvoicePart,
+  deleteInvoicePart,
+} = require("./invoiceParts.model");
 
 const logError = async (message, functionName, userId) => {
   await Log({ message, functionName, userId });
@@ -1305,175 +1309,185 @@ async function createPlan({
   return obj;
 }
 
-async function createInvoice({ bookingID, currentBookingId, _id, deleteRec }) {
-  const obj = {
-    status: 200,
-    message: "Invoice created successfully",
-    data: [],
-  };
+// async function createInvoice({ bookingID, currentBookingId, _id, deleteRec }) {
+//   const obj = {
+//     status: 200,
+//     message: "Invoice created successfully",
+//     data: [],
+//   };
 
-  try {
-    if (_id && deleteRec === "true") {
-      console.log("Entering delete condition");
+//   try {
+//     if (_id && deleteRec === "true") {
+//       console.log("Entering delete condition");
 
-      // Delete the invoice
-      const deleteResult = await InvoiceTbl.deleteOne({ _id });
-      console.log("Delete result:", deleteResult);
+//       // Delete the invoice
+//       const deleteResult = await InvoiceTbl.deleteOne({ _id });
+//       console.log("Delete result:", deleteResult);
 
-      if (deleteResult.deletedCount === 0) {
-        return { status: 404, message: "Invoice not found." };
-      }
+//       if (deleteResult.deletedCount === 0) {
+//         return { status: 404, message: "Invoice not found." };
+//       }
 
-      // After successful deletion, update the booking
-      if (bookingID) {
-        const bookingUpdateResult = await Booking.updateOne(
-          { bookingId: bookingID.trim() },
-          { $set: { "bookingPrice.isInvoiceCreated": false } },
-        );
+//       // After successful deletion, update the booking
+//       if (bookingID) {
+//         const bookingUpdateResult = await Booking.updateOne(
+//           { bookingId: bookingID.trim() },
+//           { $set: { "bookingPrice.isInvoiceCreated": false } },
+//         );
 
-        console.log("Booking update result:", bookingUpdateResult);
+//         console.log("Booking update result:", bookingUpdateResult);
 
-        if (bookingUpdateResult.matchedCount === 0) {
-          return {
-            status: 404,
-            message: "Booking not found to update invoice status",
-          };
-        }
-      } else {
-        console.log("No bookingID provided for update");
-        return {
-          status: 200,
-          message:
-            "Invoice deleted successfully, but no booking ID provided for update",
-        };
-      }
+//         if (bookingUpdateResult.matchedCount === 0) {
+//           return {
+//             status: 404,
+//             message: "Booking not found to update invoice status",
+//           };
+//         }
+//       } else {
+//         console.log("No bookingID provided for update");
+//         return {
+//           status: 200,
+//           message:
+//             "Invoice deleted successfully, but no booking ID provided for update",
+//         };
+//       }
 
-      return {
-        status: 200,
-        message: "Invoice deleted and booking updated successfully",
-      };
-    }
+//       return {
+//         status: 200,
+//         message: "Invoice deleted and booking updated successfully",
+//       };
+//     }
 
-    // Rest of the function for creating invoices
-    console.log("Skipped delete condition, proceeding to create invoice");
+//     // Rest of the function for creating invoices
+//     console.log("Skipped delete condition, proceeding to create invoice");
 
-    // Fetch booking details
-    const bookings = await Booking.findOne({ _id: currentBookingId }).select(
-      "userId bookingId paymentStatus bookingPrice vehicleBasic vehicleName",
-    );
+//     // Fetch booking details
+//     const bookings = await Booking.findOne({ _id: currentBookingId }).select(
+//       "userId bookingId paymentStatus bookingPrice vehicleBasic vehicleName",
+//     );
 
-    if (!bookings) {
-      return {
-        status: 401,
-        message: "Booking not found",
-      };
-    }
+//     if (!bookings) {
+//       return {
+//         status: 401,
+//         message: "Booking not found",
+//       };
+//     }
 
-    const {
-      userId,
-      bookingId,
-      bookingPrice,
-      paymentStatus,
-      vehicleBasic,
-      vehicleName,
-    } = bookings;
+//     const {
+//       userId,
+//       bookingId,
+//       bookingPrice,
+//       paymentStatus,
+//       vehicleBasic,
+//       vehicleName,
+//     } = bookings;
 
-    const userData = await User.findOne({ _id: userId }).select(
-      "firstName lastName contact email",
-    );
+//     const userData = await User.findOne({ _id: userId }).select(
+//       "firstName lastName contact email",
+//     );
 
-    if (!userData) {
-      return {
-        status: 401,
-        message: "userData not found",
-      };
-    }
+//     if (!userData) {
+//       return {
+//         status: 401,
+//         message: "userData not found",
+//       };
+//     }
 
-    const { firstName, lastName, contact, email } = userData;
-    const paidInvoice = paymentStatus;
+//     const { firstName, lastName, contact, email } = userData;
+//     const paidInvoice = paymentStatus;
 
-    // Validate `paidInvoice` status if provided
-    if (
-      paidInvoice &&
-      ![
-        "pending",
-        "partiallyPay",
-        "partially_paid",
-        "paid",
-        "failed",
-        "refunded",
-      ].includes(paidInvoice)
-    ) {
-      return {
-        status: 401,
-        message: "Invalid paidInvoice value",
-      };
-    }
+//     // Validate `paidInvoice` status if provided
+//     if (
+//       paidInvoice &&
+//       ![
+//         "pending",
+//         "partiallyPay",
+//         "partially_paid",
+//         "paid",
+//         "failed",
+//         "refunded",
+//       ].includes(paidInvoice)
+//     ) {
+//       return {
+//         status: 401,
+//         message: "Invalid paidInvoice value",
+//       };
+//     }
 
-    const existingInvoice = await InvoiceTbl.findOne({ bookingId });
-    if (existingInvoice) {
-      return {
-        status: 401,
-        message: "Invoice already exists for this booking",
-      };
-    }
+//     const existingInvoice = await InvoiceTbl.findOne({ bookingId });
+//     if (existingInvoice) {
+//       return {
+//         status: 401,
+//         message: "Invoice already exists for this booking",
+//       };
+//     }
 
-    // Generate a new invoice number
-    const currentYear = new Date().getFullYear();
-    const lastInvoice = await InvoiceTbl.findOne({})
-      .sort({ createdAt: -1 })
-      .select("invoiceNumber");
+//     // Generate a new invoice number
+//     const currentYear = new Date().getFullYear();
+//     const lastInvoice = await InvoiceTbl.findOne({})
+//       .sort({ createdAt: -1 })
+//       .select("invoiceNumber");
 
-    let sequence = 1; // Default sequence
-    if (lastInvoice && lastInvoice.invoiceNumber) {
-      const match = lastInvoice.invoiceNumber.match(
-        new RegExp(`INV-${currentYear}-(\\d{5})`),
-      );
-      if (match) {
-        sequence = parseInt(match[1], 10) + 1;
-      }
-    }
+//     let sequence = 1; // Default sequence
+//     if (lastInvoice && lastInvoice.invoiceNumber) {
+//       const match = lastInvoice.invoiceNumber.match(
+//         new RegExp(`INV-${currentYear}-(\\d{5})`),
+//       );
+//       if (match) {
+//         sequence = parseInt(match[1], 10) + 1;
+//       }
+//     }
 
-    const newInvoiceNumber = `INV-${currentYear}-${sequence
-      .toString()
-      .padStart(5, "0")}`;
-    const newInvoiceData = {
-      userId,
-      bookingId,
-      bookingPrice,
-      paidInvoice,
-      invoiceNumber: newInvoiceNumber,
-      vehicleBasic,
-      vehicleName,
-      firstName,
-      lastName,
-      contact,
-      email,
-    };
+//     const newInvoiceNumber = `INV-${currentYear}-${sequence
+//       .toString()
+//       .padStart(5, "0")}`;
+//     const newInvoiceData = {
+//       userId,
+//       bookingId,
+//       bookingPrice,
+//       paidInvoice,
+//       invoiceNumber: newInvoiceNumber,
+//       vehicleBasic,
+//       vehicleName,
+//       firstName,
+//       lastName,
+//       contact,
+//       email,
+//     };
 
-    // Create and save the new invoice
-    const newInvoice = new InvoiceTbl(newInvoiceData);
-    await newInvoice.save();
+//     // Create and save the new invoice
+//     const newInvoice = new InvoiceTbl(newInvoiceData);
+//     await newInvoice.save();
 
-    const updateResult = await Booking.updateOne(
-      { _id: currentBookingId },
-      { $set: { "bookingPrice.isInvoiceCreated": true } },
-      { new: true },
-    );
+//     const updateResult = await Booking.updateOne(
+//       { _id: currentBookingId },
+//       { $set: { "bookingPrice.isInvoiceCreated": true } },
+//       { new: true },
+//     );
 
-    return {
-      status: 200,
-      message: "New invoice created successfully",
-      data: newInvoiceData,
-    };
-  } catch (error) {
-    console.error("Error in createInvoice:", error.message);
+//     return {
+//       status: 200,
+//       message: "New invoice created successfully",
+//       data: newInvoiceData,
+//     };
+//   } catch (error) {
+//     console.error("Error in createInvoice:", error.message);
 
-    return {
-      status: 500,
-      message: `Server error: ${error.message}`,
-    };
-  }
+//     return {
+//       status: 500,
+//       message: `Server error: ${error.message}`,
+//     };
+//   }
+// }
+async function createInvoice({
+  currentBookingId,
+  _id,
+  deleteRec,
+  partType,
+  extensionId,
+}) {
+  if (_id && deleteRec === "true") return deleteInvoicePart({ _id });
+  return createInvoicePart({ currentBookingId, partType, extensionId });
 }
 
 async function getAllInvoice(query) {
