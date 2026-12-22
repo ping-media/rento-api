@@ -9,6 +9,8 @@ const UserReviewRoute = require("./user-review.routes");
 const AttendanceRoute = require("./attendance.routes");
 const MaintenanceRoute = require("./maintenance.routes");
 const LogRoute = require("./log.routes");
+const StationTransferRoute = require("./stationTransfer.routes");
+const InvoicePartsRoute = require("./invoiceParts.routes");
 
 const router = express();
 
@@ -21,5 +23,7 @@ router.use("/api", UserReviewRoute);
 router.use("/api", MaintenanceRoute);
 router.use("/api", AttendanceRoute);
 router.use("/api", LogRoute);
+router.use("/api", StationTransferRoute);
+router.use("/api", InvoicePartsRoute);
 
 module.exports = router;

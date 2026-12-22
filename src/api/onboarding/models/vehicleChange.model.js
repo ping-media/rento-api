@@ -9,6 +9,7 @@ const { whatsappMessage } = require("../../../utils/whatsappMessage");
 const { createOrderId } = require("./booking.model");
 const { createPaymentLinkUtil } = require("./razorpay.model");
 const { timelineFunctionServer } = require("./timeline.model");
+const { getBookingTotal } = require("../../../utils/booking/bookingTotals");
 
 const vehicleChangeInBooking = async (req, res) => {
   const {
@@ -626,6 +627,17 @@ const vehicleChangeNew = async (req, res) => {
         : Number(booking.bookingPrice.tax || 0)
       : newVehicleData.tax;
 
+    // full booking total before and after this change (not just remaining days)
+    const totalBefore = getBookingTotal(booking.bookingPrice);
+    const totalDelta = isExtraPayment
+      ? pendingPayment
+      : isRefund
+        ? -priceDifference
+        : hasUnpaidOriginalBalance
+          ? Math.max(pendingPayment - oldPendingAmount, 0)
+          : 0;
+    const totalAfter = totalBefore + totalDelta;
+
     booking.bookingPrice.diffAmount.push({
       id: changedId,
       title: "changedVehicle",
@@ -668,6 +680,26 @@ const vehicleChangeNew = async (req, res) => {
         : `${booking.changeVehicle.vehicleName || "--"}(--)`;
     const changeVehicleMessage = `From ${oldVehicle} to ${newVehicleData.vehicleName}(${newVehicleData.vehicleNumber})`;
 
+    // what customer must pay after this change
+    const balanceNow = Number(
+      booking.bookingPrice?.AmountLeftAfterUserPaid?.amount || 0,
+    );
+    const dueType = isExtraPayment
+      ? "link"
+      : isRefund
+        ? "refund"
+        : hasUnpaidOriginalBalance && balanceNow > 0
+          ? "balance"
+          : "none";
+    const dueAmount =
+      dueType === "link"
+        ? pendingPayment
+        : dueType === "refund"
+          ? priceDifference
+          : dueType === "balance"
+            ? balanceNow
+            : 0;
+
     // --- Payment link if extra payment ---
     if (isExtraPayment) {
       const paymentData = await createPaymentLinkUtil({
@@ -692,8 +724,12 @@ const vehicleChangeNew = async (req, res) => {
                 ? pendingPayment
                 : undefined,
               refundAmount: 0,
+              dueType,
+              dueAmount,
               oldAmount: oldRemainingValue,
               newAmount: newRemainingCost,
+              totalBefore,
+              totalAfter,
               PaymentLink: paymentData.paymentLink,
               ...(USER && {
                 createdBy: {
@@ -717,6 +753,10 @@ const vehicleChangeNew = async (req, res) => {
             refundAmount: isRefund ? priceDifference : 0,
             oldAmount: oldRemainingValue,
             newAmount: newRemainingCost,
+            totalBefore,
+            totalAfter,
+            dueType,
+            dueAmount,
             oldPendingAmount: hasUnpaidOriginalBalance
               ? oldPendingAmount
               : undefined,
