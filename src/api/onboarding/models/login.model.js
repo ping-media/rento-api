@@ -280,9 +280,10 @@ async function updateProfile({
     );
   }
 
-  const token = JWT.sign({ id: _id }, BCRYPT_TOKEN, {
-    expiresIn: "43200m",
-  });
+  // const token = JWT.sign({ id: _id }, BCRYPT_TOKEN, {
+  //   expiresIn: "43200m",
+  // });
+  const token = generateAuthToken(updatedUser);
 
   obj.data = userData;
   obj.token = token;
@@ -365,9 +366,9 @@ async function logOut({ email, password }) {
       obj.message = "invalid credentials";
       return obj;
     }
-    const token = JWT.sign({ id: result._id }, BCRYPT_TOKEN);
+    // const token = JWT.sign({ id: result._id }, BCRYPT_TOKEN);
     obj.data = result;
-    obj.token = token;
+    // obj.token = token;
   } else {
     obj.status = 401;
     obj.message = "Invalid data or something is missing";
@@ -396,7 +397,7 @@ async function verifyOtp({ otp, contact, email }) {
   }
 
   // provide token
-  const token = JWT.sign({ id: result._id }, BCRYPT_TOKEN);
+  const token = generateAuthToken(result);
 
   return {
     user: result,

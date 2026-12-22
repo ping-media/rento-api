@@ -34,6 +34,7 @@ const { checkStationWeeklyOff } = require("../../../utils/stationWeeklyOff.js");
 const {
   validateBookingDates,
 } = require("../../../utils/bookingDateValidation.js");
+const { isStaff } = require("../../../utils/roles.util");
 require("dotenv").config();
 
 const razorpay = new Razorpay({
@@ -1035,7 +1036,8 @@ const initiateBooking = async (req, res) => {
   try {
     let { bookingData, paymentMethod, isAdminBooking = false } = req.body;
 
-    if (isAdminBooking && !USER) {
+    // if (isAdminBooking && !USER) {
+    if (isAdminBooking && !isStaff(USER)) {
       await session.abortTransaction();
       session.endSession();
       return res.json({

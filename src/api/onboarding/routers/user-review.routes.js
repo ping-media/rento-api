@@ -1,4 +1,4 @@
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const {
   rateUserForBooking,
   getUserReviews,

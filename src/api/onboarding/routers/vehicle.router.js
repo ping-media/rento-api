@@ -148,7 +148,7 @@ const {
   streamDocument,
   streamMyBookingDocument,
 } = require("../models/vehicleDocument.model");
-const { TOKEN_COOKIE_NAME } = require("../../../utils/authCookie.util");
+const { getRequestToken } = require("../../../utils/authCookie.util");
 
 function formatDate(isoString) {
   return new Date(isoString).toLocaleDateString("en-IN", {
@@ -169,9 +169,13 @@ function formatTime(isoString) {
 }
 
 // create messages
-router.post("/sendBookingDetailesTosocial", async (req, res) => {
-  vehiclesService.sendBookingDetailesTosocial(req, res);
-});
+router.post(
+  "/sendBookingDetailesTosocial",
+  OptionalAuthentication,
+  async (req, res) => {
+    vehiclesService.sendBookingDetailesTosocial(req, res);
+  },
+);
 
 router.post("/createVehicle", Authentication, async (req, res) => {
   vehiclesService.createVehicle(req, res);
@@ -238,11 +242,11 @@ router.post("/createCoupon", Authentication, async (req, res) => {
   vehiclesService.createCoupon(req, res);
 });
 
-router.post("/applyCoupon", async (req, res) => {
+router.post("/applyCoupon", OptionalAuthentication, async (req, res) => {
   vehiclesService.applyCoupon(req, res);
 });
 
-router.post("/updateCouponCount", async (req, res) => {
+router.post("/updateCouponCount", OptionalAuthentication, async (req, res) => {
   vehiclesService.updateCouponCount(req, res);
 });
 
@@ -318,13 +322,19 @@ router.get(
 
 router.get(
   "/bookings/:bookingId/vehicle-documents/:documentId/file",
+  OptionalAuthentication,
   streamMyBookingDocument,
 );
 
-router.get("/bookings/:bookingId/vehicle-documents", getMyBookingDocuments);
+router.get(
+  "/bookings/:bookingId/vehicle-documents",
+  OptionalAuthentication,
+  getMyBookingDocuments,
+);
 
 router.get(
   "/bookings/:bookingId/vehicle-documents/:documentId/link",
+  OptionalAuthentication,
   getMyBookingDocumentLink,
 );
 
@@ -397,7 +407,7 @@ router.get("/getVehicleMasterData", async (req, res) => {
   vehiclesService.getVehicleMasterData(req, res);
 });
 
-router.post("/createBooking", async (req, res) => {
+router.post("/createBooking", OptionalAuthentication, async (req, res) => {
   vehiclesService.booking(req, res);
 });
 
@@ -405,13 +415,17 @@ router.post("/initiate-booking", OptionalAuthentication, async (req, res) => {
   initiateBooking(req, res);
 });
 
-router.post("/initiate-extension", async (req, res) => {
+router.post("/initiate-extension", OptionalAuthentication, async (req, res) => {
   initiateExtensionBooking(req, res);
 });
 
-router.post("/check-extend-status", async (req, res) => {
-  checkAndClearUnpaidExtension(req, res);
-});
+router.post(
+  "/check-extend-status",
+  OptionalAuthentication,
+  async (req, res) => {
+    checkAndClearUnpaidExtension(req, res);
+  },
+);
 
 router.post("/delete-booking", async (req, res) => {
   deleteBooking(req, res);
@@ -462,17 +476,21 @@ router.post("/updateAdminBooking", async (req, res) => {
   razorpayWebhookAdmin(req, res);
 });
 
-router.get("/check-booking-status/:bookingId", async (req, res) => {
-  const { bookingId } = req.params;
-  const booking = await Booking.findById(bookingId);
+router.get(
+  "/check-booking-status/:bookingId",
+  OptionalAuthentication,
+  async (req, res) => {
+    const { bookingId } = req.params;
+    const booking = await Booking.findById(bookingId);
 
-  if (!booking) return res.status(404).json({ message: "Booking not found" });
+    if (!booking) return res.status(404).json({ message: "Booking not found" });
 
-  res.json({
-    paymentStatus: booking.paymentStatus,
-    bookingStatus: booking.bookingStatus,
-  });
-});
+    res.json({
+      paymentStatus: booking.paymentStatus,
+      bookingStatus: booking.bookingStatus,
+    });
+  },
+);
 
 router.get(
   "/check-booking-status/:bookingId/:action/:extendId",
@@ -541,7 +559,7 @@ router.get(
   },
 );
 
-router.get("/getBookings", async (req, res) => {
+router.get("/getBookings", OptionalAuthentication, async (req, res) => {
   vehiclesService.getBookings(req, res);
 });
 
@@ -1023,8 +1041,7 @@ router.post("/validedToken", async (req, res) => {
   //   }
   const { _id, dataFlag } = req.body;
   const flag = dataFlag !== undefined ? dataFlag : true;
-  const token =
-    req.cookies?.[TOKEN_COOKIE_NAME] || req.headers.token || req.body.token;
+  const token = getRequestToken(req) || req.body.token;
   try {
     let userId;
 
@@ -1103,7 +1120,7 @@ router.post("/validedToken", async (req, res) => {
   }
 });
 
-router.post("/uploadDocument", (req, res) => {
+router.post("/uploadDocument", OptionalAuthentication, (req, res) => {
   upload.array("images", 5)(req, res, function (err) {
     if (err instanceof multer.MulterError) {
       if (err.code === "LIMIT_UNEXPECTED_FILE") {
@@ -1187,7 +1204,7 @@ router.post("/deleteDocument", async (req, res) => {
   }
 });
 
-router.get("/getDocument", async (req, res) => {
+router.get("/getDocument", OptionalAuthentication, async (req, res) => {
   getDocument(req, res);
 });
 
@@ -1237,7 +1254,7 @@ router.post("/delete-image", async (req, res) => {
   deleteImageFromBucket(req, res);
 });
 
-router.get("/getPickupImage", async (req, res) => {
+router.get("/getPickupImage", OptionalAuthentication, async (req, res) => {
   getPickupImage(req, res);
 });
 
@@ -1257,7 +1274,7 @@ router.get("/getGraphDayDetail", Authentication, async (req, res) => {
   getGraphDayDetail(req, res);
 });
 
-router.post("/createOrderId", async (req, res) => {
+router.post("/createOrderId", OptionalAuthentication, async (req, res) => {
   const { amount, booking_id, type } = req.body;
 
   const key_id = process.env.VITE_RAZOR_KEY_ID;
@@ -1300,9 +1317,13 @@ router.get("/paymentRec", Authentication, async (req, res) => {
   paymentRec(req, res);
 });
 
-router.post("/sendEmailForBookingDetails", async (req, res) => {
-  vehiclesService.sendOtpByEmailForBooking(req, res);
-});
+router.post(
+  "/sendEmailForBookingDetails",
+  OptionalAuthentication,
+  async (req, res) => {
+    vehiclesService.sendOtpByEmailForBooking(req, res);
+  },
+);
 
 router.post("/kycApproval", Authentication, async (req, res) => {
   kycApprovalFunction(req, res);
@@ -1763,7 +1784,7 @@ router.get("/maintenanceVehicle", Authentication, async (req, res) => {
   getMaintenanceVehicle(req, res);
 });
 
-router.post("/createTimeline", async (req, res) => {
+router.post("/createTimeline", OptionalAuthentication, async (req, res) => {
   timelineFunction(req, res);
 });
 
@@ -1999,13 +2020,13 @@ router.post("/cancelledBooking", Authentication, async (req, res) => {
   }
 });
 
-router.post("/GeneratePaymentToken", async (req, res) => {
+router.post("/GeneratePaymentToken", Authentication, async (req, res) => {
   const { payload } = req.body;
   if (!payload) {
     return res.status(401).json({ message: "payload is required" });
   }
   try {
-    const decoded = jwt.sign(payload, process.env.BCRYPT_TOKEN);
+    const decoded = jwt.sign(payload, process.env.PAYMENT_TOKEN_SECRET);
 
     return res.status(200).json({ token: decoded });
   } catch (error) {

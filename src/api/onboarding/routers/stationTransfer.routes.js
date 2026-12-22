@@ -1,5 +1,5 @@
 const router = require("express").Router();
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const { adminOnly } = require("../../../middlewares/AdminCheck");
 const {
   getTransferVehicles,

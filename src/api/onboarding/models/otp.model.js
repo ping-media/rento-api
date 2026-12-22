@@ -7,6 +7,7 @@ const Log = require("../../../db/schemas/onboarding/log");
 const { mongoose } = require("mongoose");
 const { updatePushToken } = require("../../../utils/updatePushToken");
 const Booking = require("../../../db/schemas/onboarding/booking.schema");
+const { startUserSession } = require("../../../utils/authCookie.util");
 require("dotenv").config();
 
 // const ObjectId = mongoose.Types.ObjectId;
@@ -287,7 +288,11 @@ async function verify(req, res) {
       const message = "OTP verified successfully (Hardcoded logic)";
       await createLog(message, "verify", user._id, 200);
       const newData = { ...user?._doc, profileImage };
-      return res.status(200).json({ status: 200, message, data: newData });
+      const token = startUserSession(res, user);
+      return res
+        .status(200)
+        .json({ status: 200, message, data: newData, token });
+      // return res.status(200).json({ status: 200, message, data: newData });
     }
 
     const otpRecord = await Otp.findOne({ contact });

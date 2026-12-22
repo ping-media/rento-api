@@ -25,7 +25,7 @@ const {
 } = require("../models/maintenanceReport.model");
 
 const multer = require("multer");
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const {
   uploadMaintenanceImage,
 } = require("../models/uploadAndDeleteImage.modal");

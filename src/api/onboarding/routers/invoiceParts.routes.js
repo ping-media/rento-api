@@ -1,5 +1,5 @@
 const router = require("express").Router();
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const { getInvoiceParts } = require("../models/invoiceParts.model");
 
 router.get("/invoice-parts", Authentication, async (req, res) => {

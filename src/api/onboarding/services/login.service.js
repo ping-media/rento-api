@@ -1,4 +1,7 @@
-const { setAuthCookie } = require("../../../utils/authCookie.util");
+const {
+  setAuthCookie,
+  TOKEN_COOKIE_NAME,
+} = require("../../../utils/authCookie.util");
 const {
   loginUser,
   guestLogin,
@@ -96,7 +99,9 @@ exports.updateProfile = async (req, res) => {
   try {
     const { id } = req.user;
     const result = await updateProfile({ ...req.body, _id: id });
-    if (result?.token) setAuthCookie(res, result.token);
+    if (result?.token && req.cookies?.[TOKEN_COOKIE_NAME]) {
+      setAuthCookie(res, result.token);
+    }
     return res.status(200).json(result);
   } catch (err) {
     return res.status(400).json({

@@ -2,7 +2,7 @@ const JWT = require("jsonwebtoken");
 
 const { BCRYPT_TOKEN } = process.env;
 
-const TOKEN_EXPIRY = "43200m";
+const TOKEN_EXPIRY_SECONDS = 20 * 24 * 60 * 60; // 20 days
 
 const generateAuthToken = (user) =>
   JWT.sign(
@@ -12,7 +12,7 @@ const generateAuthToken = (user) =>
       firstName: user.firstName,
     },
     BCRYPT_TOKEN,
-    { expiresIn: TOKEN_EXPIRY },
+    { expiresIn: TOKEN_EXPIRY_SECONDS },
   );
 
-module.exports = { generateAuthToken };
+module.exports = { generateAuthToken, TOKEN_EXPIRY_SECONDS };

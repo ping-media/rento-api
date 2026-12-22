@@ -1,8 +1,9 @@
 const jwt = require("jsonwebtoken");
+const { getRequestToken } = require("../utils/authCookie.util");
 require("dotenv").config();
 
 const OptionalAuthentication = (req, res, next) => {
-  const { token } = req.headers;
+  const token = getRequestToken(req);
 
   req.user = null;
 

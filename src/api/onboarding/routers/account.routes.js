@@ -4,7 +4,7 @@ const auth = require("../../../middlewares/auth/index");
 const upload = require("../../../utils/file-upload/file-upload");
 const { otpGenerat, verify, softDeleteUser } = require("../models/otp.model");
 const { emailOtp } = require("../models/otpSendByEmail");
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const { getTransactionReport } = require("../models/account.model");
 const { adminOnly } = require("../../../middlewares/AdminCheck");
 const OptionalAuthentication = require("../../../middlewares/OptionalAuthentication");
@@ -22,7 +22,7 @@ router.get("/getAllUsers/report", Authentication, async (req, res) => {
   accountService.getUserExport(req, res);
 });
 
-router.get("/getAllUsers", async (req, res) => {
+router.get("/getAllUsers", OptionalAuthentication, async (req, res) => {
   accountService.getAllUsers(req, res);
 });
 

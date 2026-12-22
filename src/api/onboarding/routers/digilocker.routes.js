@@ -4,7 +4,7 @@ const axios = require("axios");
 // const DigiLocker = require("../models/DigiLocker");
 const User = require("../../../db/schemas/onboarding/user.schema");
 const generateCfSignature = require("../../../utils/cashfree/cashfreeSignature");
-const Authentication = require("../../../middlewares/Authentication");
+const Authentication = require("../../../middlewares/StaffAuthentication");
 const DigiLocker = require("../../../db/schemas/onboarding/digiLocker.schema");
 
 const CF_BASE_URL =
@@ -37,7 +37,7 @@ router.post("/verify-account", async (req, res) => {
 });
 
 // 2. Create DigiLocker URL — userId from body
-router.post("/create-url", async (req, res) => {
+router.post("/create-url", OptionalAuthentication, async (req, res) => {
   try {
     const { userId } = req.body;
     if (!userId) return res.status(400).json({ message: "userId is required" });
@@ -87,7 +87,7 @@ router.post("/create-url", async (req, res) => {
 });
 
 // 3. Get Verification Status — userId from query
-router.get("/status", async (req, res) => {
+router.get("/status", OptionalAuthentication, async (req, res) => {
   try {
     const { verification_id, reference_id, userId } = req.query;
     if (!userId) return res.status(400).json({ message: "userId is required" });
@@ -113,7 +113,7 @@ router.get("/status", async (req, res) => {
 });
 
 // 4. Fetch all 3 documents — userId from body + update User kycApproved
-router.post("/fetch-documents", async (req, res) => {
+router.post("/fetch-documents", OptionalAuthentication, async (req, res) => {
   try {
     const { verification_id, userId } = req.body;
     if (!userId) return res.status(400).json({ message: "userId is required" });
@@ -164,7 +164,7 @@ router.post("/fetch-documents", async (req, res) => {
 });
 
 // 5. Get saved DigiLocker record for logged-in user — userId from query
-router.get("/my-documents", async (req, res) => {
+router.get("/my-documents", OptionalAuthentication, async (req, res) => {
   try {
     const { userId } = req.query;
     if (!userId) return res.status(400).json({ message: "userId is required" });
