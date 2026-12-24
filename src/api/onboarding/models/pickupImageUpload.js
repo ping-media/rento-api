@@ -9,6 +9,10 @@ const {
   checkVehicleAvailability,
 } = require("../../../utils/booking/checkVehicleAvailability");
 const {
+  resolveSecurityDeposit,
+  saveSecurityDeposit,
+} = require("../../../utils/booking/securityDeposit");
+const {
   updateRideStartDetails,
 } = require("../../../helper/updateRideStartDetails");
 const { razorpay } = require("./razorpay.model");
@@ -332,6 +336,7 @@ const savePickupImageLinks = async (req, res) => {
       startDateAndTime,
       altContact,
       address,
+      securityDeposit,
     } = req.body;
 
     let normalizedAltContact = null;
@@ -648,6 +653,15 @@ const savePickupImageLinks = async (req, res) => {
       return res.json({ status: 400, message: "Invalid Otp" });
     }
 
+    const deposit = resolveSecurityDeposit(
+      securityDeposit,
+      vehicleBasic.refundableDeposit,
+    );
+
+    if (deposit.error) {
+      return res.json({ status: 400, message: deposit.error });
+    }
+
     const tempObj = {};
     // if (!isDev) {
     if (parsedImageLinks?.length > 0) {
@@ -746,6 +760,8 @@ const savePickupImageLinks = async (req, res) => {
         },
       );
 
+      await saveSecurityDeposit(booking, deposit.value);
+
       // if (isFirstVehicleAssignment === true) {
       if (booking.rideStatus === "pending") {
         const OTP = Math.floor(1000 + Math.random() * 9000);
@@ -806,6 +822,8 @@ const savePickupImageLinks = async (req, res) => {
       newBookingStatus,
       paymentMethod,
     });
+
+    await saveSecurityDeposit(booking, deposit.value);
 
     const whatsappUrl = isFirstStart
       ? await buildStartRideWhatsappUrl()

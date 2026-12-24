@@ -2,7 +2,10 @@ const router = require("express").Router();
 const loginService = require("../services/login.service");
 const auth = require("../../../middlewares/auth/index");
 const Authentication = require("../../../middlewares/StaffAuthentication");
-const { clearAuthCookie } = require("../../../utils/authCookie.util");
+const {
+  clearAuthCookie,
+  clearUserCookie,
+} = require("../../../utils/authCookie.util");
 
 // guest login
 router.post("/guest", async (req, res) => {
