@@ -178,6 +178,7 @@ const stationSchema = new Schema(
         message: "Weekly off must be a whole number (0-6) or null",
       },
     },
+    bookingLock: { type: Number, default: 0 },
     status: {
       type: String,
       enum: ["active", "inactive"],

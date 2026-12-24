@@ -7,12 +7,13 @@ const checkModelCapacity = async ({
   BookingStartDateAndTime,
   BookingEndDateAndTime,
   excludeBookingId,
+  session = null,
 }) => {
   const totalActiveUnits = await VehicleTable.countDocuments({
     vehicleMasterId,
     stationId: station.stationId,
     vehicleStatus: "active",
-  });
+  }).session(session);
 
   const conflictingBookings = await Booking.countDocuments({
     _id: { $ne: excludeBookingId },
@@ -30,7 +31,7 @@ const checkModelCapacity = async ({
         BookingEndDateAndTime: { $gt: BookingStartDateAndTime },
       },
     ],
-  });
+  }).session(session);
 
   return conflictingBookings < totalActiveUnits
     ? { available: true }
