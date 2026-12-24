@@ -9,7 +9,8 @@
   "scripts": {
     "start": "node app.js",
     "dev": "nodemon app.js",
-    "audit:fix": "npm audit fix --audit-level=moderate"
+    "audit:fix": "npm audit fix --audit-level=moderate",
+    "tunnel": "zrok2 share public http://localhost:8080"
   },
   "keywords": [],
   "author": "",
