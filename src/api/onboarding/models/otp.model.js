@@ -8,6 +8,7 @@ const { mongoose } = require("mongoose");
 const { updatePushToken } = require("../../../utils/updatePushToken");
 const Booking = require("../../../db/schemas/onboarding/booking.schema");
 const { startUserSession } = require("../../../utils/authCookie.util");
+const { MAX_TRIES, checkSendLimit } = require("../../../utils/otpLimit");
 require("dotenv").config();
 
 // const ObjectId = mongoose.Types.ObjectId;
@@ -69,20 +70,6 @@ async function otpGenerat(req, res) {
       }
     }
 
-    // if (pushToken && pushToken !== "") {
-    //   const updateResult = await User.updateOne(
-    //     { _id: user._id },
-    //     {
-    //       $set: {
-    //         mobileToken: pushToken,
-    //       },
-    //     },
-    //   );
-    //   if (updateResult.modifiedCount === 0) {
-    //     errorMessage = "Push token update failed: no document modified";
-    //   }
-    // }
-
     if (contact === DEMOACCOUNT) {
       const message = "Login allowed without OTP validation";
       await createLog(message, "optGernet", user._id, 200);
@@ -91,6 +78,10 @@ async function otpGenerat(req, res) {
         .json({ status: 200, message, error: errorMessage });
     }
 
+    const limit = checkSendLimit(await Otp.findOne({ contact }));
+    if (limit.error) {
+      return res.json({ status: 429, message: limit.error, success: false });
+    }
     const otp = Math.floor(100000 + Math.random() * 900000);
 
     await Otp.updateOne(
@@ -100,6 +91,7 @@ async function otpGenerat(req, res) {
         otp,
         createdAt: new Date(),
         expiresAt: new Date(Date.now() + 5 * 60 * 1000),
+        ...limit.fields,
       },
       { upsert: true },
     );
@@ -265,7 +257,10 @@ async function sendOtpViaFast2Sms(contact, otp) {
 
 async function verify(req, res) {
   try {
-    const { contact, otp } = req.body;
+    // const { contact, otp } = req.body;
+    // text only, block query objects
+    const contact = String(req.body.contact || "");
+    const otp = String(req.body.otp || "");
 
     if (!contact || !otp) {
       const message = "Contact number and OTP are required";
@@ -306,8 +301,19 @@ async function verify(req, res) {
     if (new Date() > otpRecord.expiresAt) {
       const message = "OTP has expired";
       await createLog(message, "verify", null, 400);
-      await Otp.deleteOne({ contact }); // Clean up expired OTP
+      // await Otp.deleteOne({ contact }); // Clean up expired OTP
       return res.json({ status: 400, message });
+    }
+
+    // count the try first, so parallel guesses also count
+    const allowed = await Otp.findOneAndUpdate(
+      { contact, attempts: { $not: { $gte: MAX_TRIES } } },
+      { $inc: { attempts: 1 } },
+    );
+    if (!allowed) {
+      const message = "Too many wrong tries. Please ask new OTP";
+      await createLog(message, "verify", null, 429);
+      return res.json({ status: 429, message });
     }
 
     if (otp !== otpRecord.otp) {
@@ -347,7 +353,8 @@ async function verify(req, res) {
     const message = "OTP verified successfully";
     await createLog(message, "verify", user._id, 200);
     const newData = { ...user?._doc, profileImage };
-    return res.status(200).json({ status: 200, message, data: newData });
+    const token = startUserSession(res, user);
+    return res.status(200).json({ status: 200, message, data: newData, token });
   } catch (error) {
     const message = `Error in verify function: ${error.message}`;
     console.error(message);
