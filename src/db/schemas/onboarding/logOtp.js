@@ -1,4 +1,4 @@
-const mongoose = require('mongoose');
+const mongoose = require("mongoose");
 const Schema = mongoose.Schema;
 
 const otpLogSchema = new Schema({
@@ -23,11 +23,12 @@ const otpLogSchema = new Schema({
     type: Date,
     required: true,
   },
+  attempts: { type: Number, default: 0 },
+  sendCount: { type: Number, default: 0 },
+  lastSentAt: Date,
+  windowStartedAt: Date,
 });
 
-
-const OtpLog = mongoose.model('Otps', otpLogSchema);
+const OtpLog = mongoose.model("Otps", otpLogSchema);
 
 module.exports = OtpLog;
-
-
