@@ -1448,7 +1448,8 @@ const initiateBooking = async (req, res) => {
       }
 
       //update the coupon count if discount coupon applied
-      updateCouponUsage(bookingData);
+      await updateCouponUsage(response?.data);
+      // updateCouponUsage(bookingData);
 
       await session.commitTransaction();
       session.endSession();
@@ -1531,7 +1532,8 @@ const initiateBooking = async (req, res) => {
         }
 
         //update the coupon count if discount coupon applied
-        updateCouponUsage(bookingData);
+        await updateCouponUsage(response?.data);
+        // updateCouponUsage(bookingData);
 
         await session.commitTransaction();
         session.endSession();

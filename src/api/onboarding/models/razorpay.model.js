@@ -69,7 +69,8 @@ const createPaymentLinkUtil = async ({
     },
     notify: {
       sms: false,
-      email: true,
+      // email: true,
+      email: process.env.NODE_ENV === "production",
     },
     notes: {
       bookingId: booking._id,
@@ -548,7 +549,7 @@ const updateBookingAfterPayment = async (
     throw saveErr;
   }
 
-  updateCouponUsage(booking);
+  await updateCouponUsage(booking);
 
   // Add to timeline
   await timelineFunctionServer({
@@ -607,7 +608,7 @@ const updateBookingAfterPaymentAdmin = async (
 
   await booking.save();
 
-  updateCouponUsage(booking);
+  await updateCouponUsage(booking);
 
   // Add to timeline
   await timelineFunctionServer({

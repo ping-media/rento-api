@@ -10,6 +10,9 @@ const {
   recoverUnpaidExtensions,
   razorpay,
 } = require("../src/helper/recoverUnpaidExtensions");
+const {
+  releaseCancelledCouponUses,
+} = require("../src/api/onboarding/services/couponUsage.service");
 require("dotenv").config();
 
 async function ensureDBConnection() {
@@ -75,6 +78,7 @@ module.exports = async (req, res) => {
     try {
       // deleting the extension
       await recoverUnpaidExtensions();
+      await releaseCancelledCouponUses();
 
       // main booking cancelling
       const rawExpiredBookings = await Booking.find({

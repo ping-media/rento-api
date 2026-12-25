@@ -5,6 +5,12 @@ const {
 } = require("../../../utils/emailSend");
 const Booking = require("../../../db/schemas/onboarding/booking.schema");
 
+const getPaymentFlag = ({ changeToVehicle, endDate }) => {
+  if (changeToVehicle) return "Change vehicle";
+  if (changeToVehicle === "" || endDate) return "Extend vehicle";
+  return "Booking payment"; // new booking link
+};
+
 const timelineFunction = async (req, res) => {
   try {
     const { bookingId, userId, currentBooking_id, timeLine, isStart } =
@@ -54,10 +60,11 @@ const timelineFunction = async (req, res) => {
       ) {
         const link = `https://${timeLine[timeLine.length - 1].PaymentLink}`;
         const amount = timeLine[timeLine.length - 1].paymentAmount;
-        const flag =
-          timeLine[timeLine.length - 1].changeToVehicle == ""
-            ? "Extend vehicle"
-            : "Change vehicle";
+        const flag = getPaymentFlag(timeLine[timeLine.length - 1]);
+        // const flag =
+        //   timeLine[timeLine.length - 1].changeToVehicle == ""
+        //     ? "Extend vehicle"
+        //     : "Change vehicle";
         const firstName = booking.userId.firstName;
         const email = booking.userId.email;
         const contact = booking.userId.contact;
@@ -74,15 +81,17 @@ const timelineFunction = async (req, res) => {
         ];
 
         whatsappMessage([contact], "booking_payment_link", messageData);
-        sendEmailForExtendOrVehicleChange(
-          email,
-          firstName,
-          flag,
-          bookingId,
-          amount,
-          link,
-          managerContact,
-        );
+        if (flag !== "Booking payment") {
+          sendEmailForExtendOrVehicleChange(
+            email,
+            firstName,
+            flag,
+            bookingId,
+            amount,
+            link,
+            managerContact,
+          );
+        }
       }
       return res.status(200).json({
         status: 200,
@@ -150,10 +159,11 @@ const timelineFunctionServer = async ({
       ) {
         const link = `https://${timeLine[timeLine.length - 1].PaymentLink}`;
         const amount = timeLine[timeLine.length - 1].paymentAmount;
-        const flag =
-          timeLine[timeLine.length - 1].changeToVehicle == ""
-            ? "Extend vehicle"
-            : "Change vehicle";
+        const flag = getPaymentFlag(timeLine[timeLine.length - 1]);
+        // const flag =
+        //   timeLine[timeLine.length - 1].changeToVehicle == ""
+        //     ? "Extend vehicle"
+        //     : "Change vehicle";
         const firstName = booking.userId.firstName;
         const email = booking.userId.email;
         const contact = booking.userId.contact;
@@ -170,15 +180,17 @@ const timelineFunctionServer = async ({
         ];
 
         whatsappMessage(contact, "booking_payment_link", messageData);
-        sendEmailForExtendOrVehicleChange(
-          email,
-          firstName,
-          flag,
-          bookingId,
-          amount,
-          link,
-          managerContact,
-        );
+        if (flag !== "Booking payment") {
+          sendEmailForExtendOrVehicleChange(
+            email,
+            firstName,
+            flag,
+            bookingId,
+            amount,
+            link,
+            managerContact,
+          );
+        }
       }
       return {
         status: 200,

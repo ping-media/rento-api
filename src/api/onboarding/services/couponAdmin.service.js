@@ -1,0 +1,151 @@
+const Coupon = require("../../../db/schemas/onboarding/coupons.schema");
+const History = require("../../../db/schemas/onboarding/couponHistory.schema");
+const { runInTransaction } = require("../../../utils/db/runInTransaction");
+const { BookingError } = require("../../../utils/booking/bookingError");
+const { addHistory, syncStatus, isLimited } = require("./couponUsage.service");
+
+const actor = (user) => ({ id: user.id, name: user.firstName ?? null });
+
+const createCoupon = async (body, user, session) => {
+  const { couponName, discount, discountType, isCouponActive } = body;
+  const count = Number(body.couponCount);
+
+  if (!couponName || !(Number(discount) > 0) || !discountType) {
+    throw new BookingError("Required fields are missing");
+  }
+  if (!Number.isInteger(count) || (count !== -1 && count < 1)) {
+    throw new BookingError("Coupon count must be -1 or more than 0");
+  }
+  if (await Coupon.exists({ couponName: couponName.trim() }).session(session)) {
+    throw new BookingError("Coupon already exists", 409);
+  }
+
+  const [coupon] = await Coupon.create(
+    [
+      {
+        couponName,
+        discount,
+        discountType,
+        isCouponActive: isCouponActive || "active",
+        couponCount: count,
+        allowedUsersCount: count,
+      },
+    ],
+    { session },
+  );
+  await addHistory(
+    coupon,
+    { action: "created", usesAfter: count, by: actor(user) },
+    session,
+  );
+  return coupon;
+};
+
+const assertLocked = (coupon, body) => {
+  const locked = ["couponName", "discount", "discountType"];
+  if (
+    locked.some((k) => body[k] && String(body[k]).trim() !== String(coupon[k]))
+  ) {
+    throw new BookingError("Name and discount cannot change. Make new coupon");
+  }
+  if (body.couponCount && Number(body.couponCount) !== coupon.couponCount) {
+    throw new BookingError("Use add or remove uses to change count");
+  }
+};
+
+const changeUses = async (coupon, body, user, session) => {
+  const change = Number(body.addUses);
+  if (!isLimited(coupon)) throw new BookingError("Coupon is unlimited");
+  if (!Number.isInteger(change) || !body.reason?.trim()) {
+    throw new BookingError("Number and reason are required");
+  }
+  if (coupon.allowedUsersCount + change < 0) {
+    throw new BookingError("Cannot remove more than uses left");
+  }
+
+  const updated = await Coupon.findByIdAndUpdate(
+    coupon._id,
+    { $inc: { allowedUsersCount: change, couponCount: change } },
+    { new: true, session },
+  );
+  await addHistory(
+    updated,
+    {
+      action: change > 0 ? "usesAdded" : "usesRemoved",
+      usesBefore: coupon.allowedUsersCount,
+      usesAfter: updated.allowedUsersCount,
+      note: body.reason.trim(),
+      by: actor(user),
+    },
+    session,
+  );
+  await syncStatus(updated, session);
+  return updated;
+};
+
+const changeStatus = async (coupon, status, user, session) => {
+  if (
+    status === "active" &&
+    isLimited(coupon) &&
+    coupon.allowedUsersCount <= 0
+  ) {
+    throw new BookingError("Add uses first");
+  }
+  coupon.isCouponActive = status;
+  coupon.autoDisabled = false;
+  await coupon.save({ session });
+  await addHistory(
+    coupon,
+    { action: "statusChanged", note: status, by: actor(user) },
+    session,
+  );
+  return coupon;
+};
+
+const deleteCoupon = async (coupon, session) => {
+  const used = await History.exists({
+    couponId: coupon._id,
+    action: "used",
+  }).session(session);
+  if (used) throw new BookingError("Used coupon cannot delete. Make inactive");
+  await Coupon.deleteOne({ _id: coupon._id }, { session });
+};
+
+const saveCoupon = (body, user) =>
+  runInTransaction(async (session) => {
+    if (!body._id) return createCoupon(body, user, session);
+
+    const coupon = await Coupon.findById(body._id).session(session);
+    if (!coupon) throw new BookingError("Coupon not found", 404);
+    if (body.deleteRec) return deleteCoupon(coupon, session);
+
+    if (body.addUses) return changeUses(coupon, body, user, session);
+
+    assertLocked(coupon, body);
+    if (body.isCouponActive && body.isCouponActive !== coupon.isCouponActive) {
+      return changeStatus(coupon, body.isCouponActive, user, session);
+    }
+    return coupon;
+  });
+
+const getCouponHistory = async (couponId, { page = 1, limit = 20 }) => {
+  const filter = { couponId };
+  const size = Math.min(Number(limit) || 20, 100);
+  const [rows, total] = await Promise.all([
+    History.find(filter)
+      .populate("bookingRef", "bookingId bookingStatus rideStatus")
+      .populate("userId", "firstName lastName contact")
+      .sort({ createdAt: -1 })
+      .skip((Number(page) - 1) * size)
+      .limit(size)
+      .lean(),
+    History.countDocuments(filter),
+  ]);
+  return {
+    rows,
+    totalPages: Math.ceil(total / size),
+    currentPage: Number(page),
+  };
+};
+
+module.exports = { saveCoupon, getCouponHistory };

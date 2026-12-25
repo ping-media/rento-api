@@ -49,10 +49,12 @@ const settlePayment = async ({
 }) => {
   const common = { bookingPrice, discountCuopon };
   // confirmed cash booking already counted coupon
-  const isCouponCounted =
-    booking.paymentMethod === "cash" && booking.bookingStatus === "done";
   const countCoupon = () =>
-    !isCouponCounted && updateCouponUsage({ discountCuopon });
+    updateCouponUsage({ ...booking, discountCuopon, bookingPrice });
+  //   const isCouponCounted =
+  //     booking.paymentMethod === "cash" && booking.bookingStatus === "done";
+  //   const countCoupon = () =>
+  //     !isCouponCounted && updateCouponUsage({ discountCuopon });
 
   if (payableAmount === 0) {
     await save(

@@ -6,16 +6,6 @@ const fs = require("fs");
 const path = require("path");
 const Log = require("../api/onboarding/models/Logs.model");
 
-// const transporter = nodemailer.createTransport({
-//   port: 465,
-//   service: "gmail",
-//   secure: true,
-//   auth: {
-//     user: "kashyapshivram512@gmail.com",
-//     pass: 'kmbc nqqe cavl eyma',
-//   },
-// });
-
 require("dotenv").config();
 
 const transporter = nodemailer.createTransport({
@@ -710,7 +700,7 @@ async function sendEmailForBookingToStationMaster(
   BookingStartDateAndTime,
   BookingEndDateAndTime,
   bookingId,
-  stationMasterEmail
+  stationMasterEmail,
 ) {
   try {
     function convertDateString(dateString) {
@@ -778,9 +768,9 @@ async function sendEmailForBookingToStationMaster(
       <p>You have received a booking from RentoBikes. ${
         user.firstName
       } has booked ${vehicleName} with you. The ride has been scheduled from ${convertDateString(
-        BookingStartDateAndTime
+        BookingStartDateAndTime,
       )} to ${convertDateString(
-        BookingEndDateAndTime
+        BookingEndDateAndTime,
       )}. The Booking ID is ${bookingId} and the customer's contact number is ${
         user.contact
       }.
@@ -1181,7 +1171,7 @@ async function sendReminderEmail(body) {
   } = body;
 
   const station = await Station.findOne({ stationName }).select(
-    "latitude longitude"
+    "latitude longitude",
   );
   if (!station) {
     console.error(`Station not found for stationName: ${stationName}`);
@@ -1256,7 +1246,7 @@ async function sendReminderEmail(body) {
            
             <span style="font-size:16px">
               Your ride is scheduled from ${convertDateString(
-                BookingStartDateAndTime
+                BookingStartDateAndTime,
               )}.<br/>
               Booking ID: # ${bookingId}
               
@@ -1489,7 +1479,7 @@ async function sendCancelEmail(
   BookingStartDateAndTime,
   stationName,
   totalPrice,
-  managerContact
+  managerContact,
 ) {
   function convertDateString(dateString) {
     if (!dateString) return "Invalid date";
@@ -1558,8 +1548,8 @@ async function sendCancelEmail(
            
             <span style="font-size:16px">
              Here are the details of your canceled booking: Bike Booked: ${vehicleName} Booking ID: #${bookingId} Scheduled Pickup Date & Time: ${convertDateString(
-      BookingStartDateAndTime
-    )} Pickup Location: Landmark: ${stationName} Booking Amount: ₹${totalPrice}
+               BookingStartDateAndTime,
+             )} Pickup Location: Landmark: ${stationName} Booking Amount: ₹${totalPrice}
 
               
             </span>
@@ -1784,8 +1774,9 @@ async function sendEmailForExtendOrVehicleChange(
   bookingId,
   amount,
   link,
-  managerContact
+  managerContact,
 ) {
+  if (process.env.NODE_ENV !== "production") return;
   const mailOptions = {
     from: "Rento Bikes <support@rentobikes.com>",
     to: email,

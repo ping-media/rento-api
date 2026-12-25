@@ -238,17 +238,17 @@ router.post("/createInvoice", Authentication, async (req, res) => {
   vehiclesService.createInvoice(req, res);
 });
 
-router.post("/createCoupon", Authentication, async (req, res) => {
-  vehiclesService.createCoupon(req, res);
-});
+// router.post("/createCoupon", Authentication, async (req, res) => {
+//   vehiclesService.createCoupon(req, res);
+// });
 
 router.post("/applyCoupon", OptionalAuthentication, async (req, res) => {
   vehiclesService.applyCoupon(req, res);
 });
 
-router.post("/updateCouponCount", OptionalAuthentication, async (req, res) => {
-  vehiclesService.updateCouponCount(req, res);
-});
+// router.post("/updateCouponCount", OptionalAuthentication, async (req, res) => {
+//   vehiclesService.updateCouponCount(req, res);
+// });
 
 router.post("/VehicleBookrecode", async (req, res) => {
   vehiclesService.VehicleBookrecode(req, res);

@@ -30,6 +30,8 @@ const couponSchema = new Schema(
       enum: ["active", "inActive"],
       required: true,
     },
+    // true when system turned it off at 0 uses
+    autoDisabled: { type: Boolean, default: false },
   },
   { timestamps: { createdAt: "createdAt", updatedAt: "updatedAt" } },
 );
