@@ -1,5 +1,8 @@
-const { updateCouponCount } = require("../api/onboarding/models/coupon.model");
+// const { updateCouponCount } = require("../api/onboarding/models/coupon.model");
 const Log = require("../api/onboarding/models/Logs.model");
+const {
+  takeCouponUse,
+} = require("../api/onboarding/services/couponUsage.service");
 
 // const updateCouponUsage = async (bookingData) => {
 //   try {

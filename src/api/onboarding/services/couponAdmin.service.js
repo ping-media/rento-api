@@ -3,6 +3,8 @@ const History = require("../../../db/schemas/onboarding/couponHistory.schema");
 const { runInTransaction } = require("../../../utils/db/runInTransaction");
 const { BookingError } = require("../../../utils/booking/bookingError");
 const { addHistory, syncStatus, isLimited } = require("./couponUsage.service");
+const User = require("../../../db/schemas/onboarding/user.schema");
+const { escapeRegex } = require("../../../utils/normalizeIndianPhone");
 
 const actor = (user) => ({ id: user.id, name: user.firstName ?? null });
 
@@ -56,8 +58,8 @@ const assertLocked = (coupon, body) => {
 const changeUses = async (coupon, body, user, session) => {
   const change = Number(body.addUses);
   if (!isLimited(coupon)) throw new BookingError("Coupon is unlimited");
-  if (!Number.isInteger(change) || !body.reason?.trim()) {
-    throw new BookingError("Number and reason are required");
+  if (!Number.isInteger(change)) {
+    throw new BookingError("Enter a whole number");
   }
   if (coupon.allowedUsersCount + change < 0) {
     throw new BookingError("Cannot remove more than uses left");
@@ -74,7 +76,7 @@ const changeUses = async (coupon, body, user, session) => {
       action: change > 0 ? "usesAdded" : "usesRemoved",
       usesBefore: coupon.allowedUsersCount,
       usesAfter: updated.allowedUsersCount,
-      note: body.reason.trim(),
+      note: body.reason?.trim() || "",
       by: actor(user),
     },
     session,
@@ -102,14 +104,14 @@ const changeStatus = async (coupon, status, user, session) => {
   return coupon;
 };
 
-const deleteCoupon = async (coupon, session) => {
-  const used = await History.exists({
-    couponId: coupon._id,
-    action: "used",
-  }).session(session);
-  if (used) throw new BookingError("Used coupon cannot delete. Make inactive");
-  await Coupon.deleteOne({ _id: coupon._id }, { session });
-};
+// const deleteCoupon = async (coupon, session) => {
+//   const used = await History.exists({
+//     couponId: coupon._id,
+//     action: "used",
+//   }).session(session);
+//   if (used) throw new BookingError("Used coupon cannot delete. Make inactive");
+//   await Coupon.deleteOne({ _id: coupon._id }, { session });
+// };
 
 const saveCoupon = (body, user) =>
   runInTransaction(async (session) => {
@@ -117,7 +119,10 @@ const saveCoupon = (body, user) =>
 
     const coupon = await Coupon.findById(body._id).session(session);
     if (!coupon) throw new BookingError("Coupon not found", 404);
-    if (body.deleteRec) return deleteCoupon(coupon, session);
+    // if (body.deleteRec) return deleteCoupon(coupon, session);
+    if (body.deleteRec) {
+      throw new BookingError("Coupons cannot be deleted. Make inactive");
+    }
 
     if (body.addUses) return changeUses(coupon, body, user, session);
 
@@ -128,21 +133,74 @@ const saveCoupon = (body, user) =>
     return coupon;
   });
 
-const getCouponHistory = async (couponId, { page = 1, limit = 20 }) => {
-  const filter = { couponId };
-  const size = Math.min(Number(limit) || 20, 100);
+const HISTORY_TYPES = {
+  usage: ["used", "released"],
+  changes: ["created", "usesAdded", "usesRemoved", "statusChanged"],
+};
+const PERSON_FIELDS = "firstName lastName contact userType";
+
+// booking id, name or phone
+const searchFilter = async (search) => {
+  const text = escapeRegex(search.trim().replace(/^#/, ""));
+  const regex = new RegExp(text, "i");
+  const fullName = {
+    $concat: ["$firstName", " ", { $ifNull: ["$lastName", ""] }],
+  };
+  const users = await User.find({
+    $or: [
+      { contact: regex },
+      {
+        $expr: { $regexMatch: { input: fullName, regex: text, options: "i" } },
+      },
+    ],
+  })
+    .select("_id")
+    .limit(500)
+    .lean();
+
+  return {
+    $or: [
+      { bookingNumber: regex },
+      { userId: { $in: users.map((user) => user._id) } },
+    ],
+  };
+};
+
+const getCouponHistory = async (
+  couponId,
+  { page = 1, limit = 25, type = "usage", search = "" },
+) => {
+  const filter = {
+    couponId,
+    ...(HISTORY_TYPES[type] && { action: { $in: HISTORY_TYPES[type] } }),
+    ...(search.trim() && (await searchFilter(search))),
+  };
+  const size = Math.min(Number(limit) || 25, 100);
+
   const [rows, total] = await Promise.all([
     History.find(filter)
-      .populate("bookingRef", "bookingId bookingStatus rideStatus")
-      .populate("userId", "firstName lastName contact")
+      .populate("bookingRef", "bookingId")
+      .populate("userId", PERSON_FIELDS)
       .sort({ createdAt: -1 })
       .skip((Number(page) - 1) * size)
       .limit(size)
       .lean(),
     History.countDocuments(filter),
   ]);
+
+  // admin who made the change
+  const actors = await User.find({
+    _id: { $in: rows.map((row) => row.by?.id).filter(Boolean) },
+  })
+    .select(PERSON_FIELDS)
+    .lean();
+  const actorById = new Map(actors.map((a) => [String(a._id), a]));
+
   return {
-    rows,
+    rows: rows.map((row) => ({
+      ...row,
+      person: row.userId || actorById.get(row.by?.id) || null,
+    })),
     totalPages: Math.ceil(total / size),
     currentPage: Number(page),
   };
