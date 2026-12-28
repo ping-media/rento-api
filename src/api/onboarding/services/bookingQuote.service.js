@@ -6,6 +6,10 @@ const {
   calculateAddOns,
 } = require("../../../utils/booking/priceCalculator");
 const { BookingError } = require("../../../utils/booking/bookingError");
+const Booking = require("../../../db/schemas/onboarding/booking.schema");
+const Station = require("../../../db/schemas/onboarding/station.schema");
+const VehicleTable = require("../../../db/schemas/onboarding/vehicle-table.schema");
+const VehicleMaster = require("../../../db/schemas/onboarding/vehicle-master.schema");
 
 // same engine as website search, so rent always matches the listing
 const findAvailableVehicle = async ({ vehicleTableId, start, end }) => {
@@ -84,7 +88,15 @@ const priceRequest = async ({
     ),
   };
 
+  // every station add-on, priced for these days
+  const addOnOptions = calculateAddOns(
+    (station?.extraAddOn || []).filter((item) => item.status !== "inactive"),
+    getBookingDays(start, end),
+    station?.isGstActive === "active",
+  ).lines;
+
   return {
+    addOnOptions,
     price,
     gst,
     addOns,
@@ -104,4 +116,63 @@ const buildQuote = async (input) => {
   return { ...quote, vehicle };
 };
 
-module.exports = { priceRequest, buildQuote };
+const getTripFilter = (input, table) => ({
+  userId: input.userId,
+  vehicleMasterId: table.vehicleMasterId,
+  stationId: table.stationId,
+  BookingStartDateAndTime: input.start,
+  BookingEndDateAndTime: input.end,
+});
+
+// unpaid booking = user's own hold
+const findUnpaidBooking = (trip, session = null) =>
+  Booking.findOne({
+    ...trip,
+    $or: [
+      { bookingStatus: "pending", paymentStatus: "pending" },
+      {
+        bookingStatus: "done",
+        paymentMethod: "cash",
+        paymentStatus: "pending",
+        rideStatus: "pending",
+      },
+    ],
+  })
+    .session(session)
+    .lean();
+
+// no availability check: slot is already held
+const quoteUnpaidBooking = async ({ booking, input, station }) => {
+  const gstPercentage =
+    booking.bookingPrice.gstPercentage ??
+    (await VehicleMaster.findById(booking.vehicleMasterId).lean())
+      ?.gstPercentage;
+
+  return priceRequest({
+    ...input,
+    rent: booking.bookingPrice.bookingPrice,
+    station,
+    gstPercentage,
+  });
+};
+
+// price for screen: own hold first, else full check
+const getQuote = async (input) => {
+  const table =
+    input.userId && (await VehicleTable.findById(input.vehicleTableId).lean());
+  const booking =
+    table && (await findUnpaidBooking(getTripFilter(input, table)));
+  if (!booking) return buildQuote(input);
+
+  const station = await Station.findOne({ stationId: table.stationId }).lean();
+  return quoteUnpaidBooking({ booking, input, station });
+};
+
+module.exports = {
+  priceRequest,
+  buildQuote,
+  getQuote,
+  getTripFilter,
+  findUnpaidBooking,
+  quoteUnpaidBooking,
+};

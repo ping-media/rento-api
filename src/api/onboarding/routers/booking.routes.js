@@ -2,7 +2,7 @@ const router = require("express").Router();
 const Authentication = require("../../../middlewares/Authentication");
 const OptionalAuthentication = require("../../../middlewares/OptionalAuthentication");
 const { toActor } = require("../../../utils/roles.util");
-const { buildQuote } = require("../services/bookingQuote.service");
+const { getQuote } = require("../services/bookingQuote.service");
 const {
   createBookingFromRequest,
   readInput,
@@ -29,8 +29,9 @@ router.post(
     const input = readInput(body, toActor(user, body.source), {
       requireUser: false,
     });
-    const { price, gst, addOns, coupon } = await buildQuote(input);
-    return { price, gst, addOns, coupon };
+    const { price, gst, addOns, addOnOptions, coupon } = await getQuote(input);
+    // await buildQuote(input);
+    return { price, gst, addOns, addOnOptions, coupon };
   }, "Price calculated"),
 );
 

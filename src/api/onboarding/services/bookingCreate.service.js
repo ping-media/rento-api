@@ -3,10 +3,14 @@ const Booking = require("../../../db/schemas/onboarding/booking.schema");
 const Station = require("../../../db/schemas/onboarding/station.schema");
 const User = require("../../../db/schemas/onboarding/user.schema");
 const VehicleTable = require("../../../db/schemas/onboarding/vehicle-table.schema");
-// const VehicleMaster = require("../../../db/schemas/onboarding/vehicle-master.schema");
 const { booking: insertBooking } = require("../models/vehicles.model");
 const { timelineFunctionServer } = require("../models/timeline.model");
-const { buildQuote } = require("./bookingQuote.service");
+const {
+  buildQuote,
+  getTripFilter,
+  findUnpaidBooking,
+  quoteUnpaidBooking,
+} = require("./bookingQuote.service");
 const { settlePayment, toResponse } = require("./bookingPayment.service");
 const { splitPayment } = require("../../../utils/booking/priceCalculator");
 const {
@@ -113,26 +117,41 @@ const hasOrderId = (booking) =>
   Boolean(booking.paymentgatewayOrderId) &&
   booking.paymentgatewayOrderId !== "NA";
 
-// unpaid booking for same trip: reprice with today's rate
+const getAddOnKey = (list = []) =>
+  list
+    .map((item) => String(item._id))
+    .sort()
+    .join();
+
+const isSameChoice = (booking, addOns, coupon) =>
+  getAddOnKey(booking.bookingPrice.extraAddonDetails) === getAddOnKey(addOns) &&
+  String(booking.discountCuopon?.couponId || "") ===
+    String(coupon.couponId || "");
+
+// unpaid booking for same trip: change add-on, coupon or method
 const reuseBooking = async ({ existing, input, station, session }) => {
-  const { vehicle, price, gst, addOns, coupon } = await buildQuote(input);
+  const { price, gst, addOns, coupon } = await quoteUnpaidBooking({
+    booking: existing,
+    input,
+    station,
+  });
   const { payableAmount, ...priceFields } = price;
   const bookingPrice = {
-    ...existing.bookingPrice,
+    ...existing.bookingPrice, // plan and day list stay
     ...priceFields,
-    gstPercentage: gst.percentage,
-    ...getPlanFields(vehicle),
     ...splitPayment(
       payableAmount,
       input.paymentMethod,
       station.payments?.partiallyPayPercentage,
     ),
     extraAddonDetails: addOns,
+    gstPercentage: gst.percentage,
   };
 
   const isCash = input.paymentMethod === "cash";
   if (
     isSameRequest(existing, price, input.paymentMethod) &&
+    isSameChoice(existing, addOns, coupon) &&
     (isCash || hasOrderId(existing))
   ) {
     return {
@@ -153,6 +172,46 @@ const reuseBooking = async ({ existing, input, station, session }) => {
     session,
   });
 };
+// // unpaid booking for same trip: reprice with today's rate
+// const reuseBooking = async ({ existing, input, station, session }) => {
+//   const { vehicle, price, gst, addOns, coupon } = await buildQuote(input);
+//   const { payableAmount, ...priceFields } = price;
+//   const bookingPrice = {
+//     ...existing.bookingPrice,
+//     ...priceFields,
+//     gstPercentage: gst.percentage,
+//     ...getPlanFields(vehicle),
+//     ...splitPayment(
+//       payableAmount,
+//       input.paymentMethod,
+//       station.payments?.partiallyPayPercentage,
+//     ),
+//     extraAddonDetails: addOns,
+//   };
+
+//   const isCash = input.paymentMethod === "cash";
+//   if (
+//     isSameRequest(existing, price, input.paymentMethod) &&
+//     (isCash || hasOrderId(existing))
+//   ) {
+//     return {
+//       response: toResponse(
+//         existing,
+//         getPayable(input.paymentMethod, existing.bookingPrice, payableAmount),
+//         isCash ? "" : existing.paymentgatewayOrderId,
+//       ),
+//     };
+//   }
+
+//   return settlePayment({
+//     booking: existing,
+//     bookingPrice,
+//     payableAmount,
+//     discountCuopon: coupon,
+//     paymentMethod: input.paymentMethod,
+//     session,
+//   });
+// };
 
 const buildBookingData = ({ input, quote, user, source }) => {
   const { vehicle, price, addOns, coupon } = quote;
@@ -277,13 +336,14 @@ const createBookingFromRequest = async ({ body, user }) => {
   const weeklyOff = checkStationWeeklyOff(station, input.start);
   if (weeklyOff.isOff) throw new BookingError(weeklyOff.message);
 
-  const sameTrip = {
-    userId: input.userId,
-    vehicleMasterId: table.vehicleMasterId,
-    stationId: table.stationId,
-    BookingStartDateAndTime: input.start,
-    BookingEndDateAndTime: input.end,
-  };
+  // const sameTrip = {
+  //   userId: input.userId,
+  //   vehicleMasterId: table.vehicleMasterId,
+  //   stationId: table.stationId,
+  //   BookingStartDateAndTime: input.start,
+  //   BookingEndDateAndTime: input.end,
+  // };
+  const sameTrip = getTripFilter(input, table);
 
   const { response, afterCommit } = await runInTransaction(async (session) => {
     // one booking at a time per station
@@ -293,20 +353,21 @@ const createBookingFromRequest = async ({ body, user }) => {
       { session, timestamps: false },
     );
 
-    const existing = await Booking.findOne({
-      ...sameTrip,
-      $or: [
-        { bookingStatus: "pending", paymentStatus: "pending" },
-        {
-          bookingStatus: "done",
-          paymentMethod: "cash",
-          paymentStatus: "pending",
-          rideStatus: "pending",
-        },
-      ],
-    })
-      .session(session)
-      .lean();
+    // const existing = await Booking.findOne({
+    //   ...sameTrip,
+    //   $or: [
+    //     { bookingStatus: "pending", paymentStatus: "pending" },
+    //     {
+    //       bookingStatus: "done",
+    //       paymentMethod: "cash",
+    //       paymentStatus: "pending",
+    //       rideStatus: "pending",
+    //     },
+    //   ],
+    // })
+    //   .session(session)
+    //   .lean();
+    const existing = await findUnpaidBooking(sameTrip, session);
     if (existing) {
       return reuseBooking({ existing, input, station, session });
     }

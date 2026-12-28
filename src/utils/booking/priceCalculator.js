@@ -7,24 +7,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 const getBookingDays = (start, end) =>
   Math.max(1, Math.ceil((new Date(end) - new Date(start)) / DAY_MS));
 
-// const calculateAddOns = (addOns, days, isGstActive) =>
-//   addOns.reduce(
-//     (acc, item) => {
-//       const raw = num(item.amount) * days;
-//       const price = Math.round(
-//         num(item.maxAmount) > 0 ? Math.min(raw, num(item.maxAmount)) : raw,
-//       );
-//       // station GST and add-on GST must both be on
-//       const isTaxed = isGstActive && item.gstStatus === "active";
-
-//       return {
-//         price: acc.price + price,
-//         tax: acc.tax + (isTaxed ? percentOf(price, item.gstPercentage) : 0),
-//       };
-//     },
-//     { price: 0, tax: 0 },
-//   );
-
 const calculateAddOns = (addOns, days, isGstActive) => {
   const lines = addOns.map((item) => {
     const raw = num(item.amount) * days;
@@ -36,6 +18,7 @@ const calculateAddOns = (addOns, days, isGstActive) => {
       isGstActive && item.gstStatus === "active" ? num(item.gstPercentage) : 0;
 
     return {
+      _id: String(item._id),
       name: item.name,
       price,
       percentage,
