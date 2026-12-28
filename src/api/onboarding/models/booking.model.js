@@ -381,6 +381,7 @@ const getBooking = async (query) => {
               lastName: 1,
               contact: 1,
               altContact: 1,
+              userType: 1,
               email: 1,
               rating: 1,
               createdAt: 1,
@@ -516,10 +517,6 @@ const getBooking = async (query) => {
     if (prioritizeOngoing) {
       pipeline.push({ $project: { _ongoingFirst: 0 } });
     }
-
-    // pipeline.push({ $sort: { [sortby]: sortorder } });
-    // pipeline.push({ $skip: skip });
-    // pipeline.push({ $limit: Number(limit) });
 
     const [bookings, countResult] = await Promise.all([
       Booking.aggregate(pipeline),
