@@ -6187,7 +6187,7 @@ const getStationData = async (query) => {
     await station.populate(response, [
       {
         path: "userId",
-        select: "firstName lastName contact",
+        select: "firstName lastName contact userType",
       },
       ...(_id
         ? [{ path: "fleetIds", select: "firstName lastName contact" }]

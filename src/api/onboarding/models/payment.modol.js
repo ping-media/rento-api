@@ -144,6 +144,8 @@ const paymentRec = async (req, res) => {
           : (booking.bookingPrice?.totalPrice ?? 0);
 
       transactions.push({
+        bookingRef: booking._id,
+        bookingNumber: booking.bookingId,
         bookingId: booking.bookingId,
         transactionType: "Main Booking",
         amount: mainBookingAmount,
@@ -175,6 +177,8 @@ const paymentRec = async (req, res) => {
         booking.bookingPrice.extendAmount.forEach((ext) => {
           if (!ext) return; // ← null guard
           transactions.push({
+            bookingRef: booking._id,
+            bookingNumber: booking.bookingId,
             bookingId: `${booking.bookingId}_ext_${ext.id}`,
             transactionType: "Extend booking",
             amount: Math.round(
@@ -218,6 +222,8 @@ const paymentRec = async (req, res) => {
           if (!diff) return; // ← null guard
           if (diff.amount && diff.amount > 0) {
             transactions.push({
+              bookingRef: booking._id,
+              bookingNumber: booking.bookingId,
               bookingId: `${booking.bookingId}_chan_${diff.id}`,
               transactionType: "Vehicle Change",
               amount: Math.round(
